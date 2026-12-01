@@ -1,0 +1,13 @@
+name: keep-alive
+# Render free web services sleep after ~15 min idle; the first LINE message that wakes it is lost.
+# Ping every 5 minutes so the bot stays awake. (GitHub may delay scheduled runs by a few minutes.)
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping bot
+        run: curl -fsS --retry 3 --retry-delay 10 --max-time 60 https://prime-line-bot.onrender.com/status -o /dev/null && echo ok
