@@ -32,8 +32,9 @@ async function geminiOnce(model, prompt) {
   if (!o) throw Object.assign(new Error('empty:' + (r.data?.candidates?.[0]?.finishReason || r.data?.promptFeedback?.blockReason || '?')), { code: 'empty' });
   return stripFence(o);
 }
+let geminiOffUntil = 0;   // Gemini rejects some server regions (400 'location not supported'): skip it for a while and use Groq directly
 async function gemini(prompt) {
-  if (!GEMINI_API_KEY) return null;
+  if (!GEMINI_API_KEY || Date.now() < geminiOffUntil) return null;
   for (const model of GEMINI_MODELS) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try { const o = await geminiOnce(model, prompt); console.log('[TR] gemini ok ' + model); return o; }
@@ -41,7 +42,7 @@ async function gemini(prompt) {
         const st = e.response?.status, msg = e.response?.data?.error?.message ?? e.message;
         bad(st ? 'gemini_' + st : 'gemini_' + (e.code || 'err'), model + ': ' + msg);
         console.error('[TR] gemini ' + model + ' ' + (st || '') + ' ' + String(msg).slice(0, 120));
-        if (st === 400 || st === 401 || st === 403) return null;             // bad key / request: other models will not help
+        if (st === 400 || st === 401 || st === 403) { if (/location/i.test(String(msg))) geminiOffUntil = Date.now() + 3600000; return null; }             // bad key / request: other models will not help
         if (st === 429 || st >= 500 || !st) { if (attempt === 0 && st !== 429) { await sleep(700); continue; } break; } // 429 → next model right away
         break;
       }
