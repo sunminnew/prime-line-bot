@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const axios   = require('axios');
 const crypto  = require('crypto');
-const { translateAll } = require('./translate');
+const { translateAll, diag } = require('./translate');
 
 const app  = express();
 const PORT = process.env.PORT ?? 3000;
@@ -80,6 +80,8 @@ app.get('/status', (_req, res) => {
     translate: { thKr: stats.thKr, toTh: stats.toTh, fail: stats.fail,
       secsSinceLast: stats.lastAt ? Math.floor((now-stats.lastAt)/1000) : null },
     minutely,
+    failReasons: diag.counts, lastFail: diag.last,
+    keys: { gemini: !!process.env.GEMINI_API_KEY, groq: !!process.env.GROQ_API_KEY },
     recent: stats.recent.slice(0, 20),
   });
 });
@@ -106,6 +108,7 @@ app.post('/webhook', async (req, res) => {
     try {
       const result = await translateAll(msgText);
       const replies = [];
+      if (result?.skip) { continue; }
       if (result?.kr) {
         replies.push({ type: 'text', text: 'KR: '+result.kr });
         stats.thKr++; stats.lastAt = Date.now();
